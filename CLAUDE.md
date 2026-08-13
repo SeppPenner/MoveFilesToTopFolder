@@ -14,12 +14,17 @@ One solution `src/MoveFilesToTopFolder.sln` with exactly one project:
 
 Layout inside `src/MoveFilesToTopFolder`:
 
-- `Program.cs`: everything. `Main` calls `TrySearchDirectory` with the two hard coded directories,
-  `TrySearchDirectory` wraps the recursion in a `try`/`catch`, `SearchFilesAndDirectories` calls
-  `CopyFiles` and then `SearchDirectories`, and `SearchDirectories` recurses into every
-  subdirectory. Keep new logic in that shape, one small private method per step.
-- `GlobalUsings.cs`: currently only the empty `#pragma warning disable IDE0065` block, the project
-  gets along with `ImplicitUsings`.
+- `Program.cs`: nothing but the wiring. `Main` parses the arguments, hands `Console.Out` to a
+  `FileMover`, prints the counters and waits for enter.
+- `FileMover.cs`: the whole logic. `MoveFiles` normalizes the paths and creates the target
+  directory, `MoveDirectory` walks one directory and recurses, `MoveFilesOfDirectory` moves the
+  matching files of one directory, `GetFreeTargetFileName` solves name collisions and
+  `IsSameDirectory` keeps the walk out of the target folder. Keep new logic in that shape, one
+  small private method per step.
+- `Datatypes/MoveArguments.cs`: the positional command line arguments plus their defaults and the
+  parsing. `Datatypes/MoveResult.cs`: the three counters of a run.
+- `GlobalUsings.cs`: all usings of the project, inside the `#pragma warning disable IDE0065` block.
+  Everything else comes from `ImplicitUsings`.
 
 Repository root: `README.md` (the only user documentation, note the upper case spelling, the
 sibling repositories use `Readme.md`), `Changelog.md`, `License.txt` (MIT), `.gitattributes`,
@@ -70,8 +75,8 @@ Follow the surrounding code, it is consistent throughout every file:
   global usings cannot satisfy, that is what the pragma is for. Do not add other pragmas. The
   comment text in that block is German because Visual Studio generated it, leave it alone.
 - Fields, properties, methods and events are always accessed with `this.` qualification
-  (`dotnet_style_qualification_for_*` at severity `warning`). Note that everything in `Program.cs`
-  is `static`, so the qualification never shows up in the current code.
+  (`dotnet_style_qualification_for_*` at severity `warning`). Only the instance members of
+  `FileMover` are affected, everything else in the project is `static`.
 - `src/.editorconfig` also enforces braces everywhere, no multiple blank lines, four spaces, CRLF,
   UTF-8, file scoped namespaces, `System` usings sorted first and `IDE0005` as warning. Analyzer
   warnings are fixed, not silenced.
@@ -80,25 +85,31 @@ Follow the surrounding code, it is consistent throughout every file:
 
 Do not silently "clean up" these, they are existing behaviour:
 
-- **The directories are hard coded.** `Main` passes `E:\Others` as source and `E:\Musik` as target,
-  the search pattern `*.mp3` sits in `CopyFiles`. Whoever wants other folders recompiles.
-- **`@"E:\\Others"` is a verbatim string with a doubled backslash.** The path that reaches the file
-  system therefore contains `E:\\Others`. Windows collapses the duplicate separator, so it works by
-  accident, it is not intentional.
-- **`CopyFiles` moves, it does not copy.** Both the method name and its message "Copying file from"
-  say copy, the call is `File.Move`. The source file is gone afterwards.
-- **The collision handling is fragile.** When the target file already exists, the name is rebuilt
-  from `Path.GetFileName(file).Split('-')` as `fileParts[0] + " (2)-" + fileParts[1]`. A file name
-  without a `-` throws `IndexOutOfRangeException`, a name with two `-` loses everything after the
-  second one including the extension, and an already existing `(2)` file makes `File.Move` throw.
-- **One bad file aborts a whole directory.** The only `try`/`catch` sits in `TrySearchDirectory`,
-  around the recursion, not around the single file. An exception on one file therefore skips the
-  remaining files of that directory. The recursion into the subdirectories that were already
-  entered is unaffected, the walk continues elsewhere.
-- **The target directory is not created.** If `E:\Musik` does not exist, the first `File.Move`
-  throws `DirectoryNotFoundException`.
-- **The walk does not know the target directory.** If the target folder is a subdirectory of the
-  source folder, the recursion descends into it and tries to move files onto themselves.
+- **The arguments are positional and the defaults are the old hard coded paths.** `MoveFilesToTopFolder.exe [source] [target] [pattern]`,
+  the defaults are the constants in `MoveArguments`: `E:\Others`, `E:\Musik` and `*.mp3`. An
+  argument that is missing or only whitespace falls back to its default, so a run without any
+  argument behaves exactly like every version up to 1.0.7. There is no `--help`, no named option
+  and no validation, an unusable path simply fails at the file system and is counted.
+- **The program moves, it does not copy.** Up to 1.0.7 the method was called `CopyFiles` and said
+  "Copying file from", while it called `File.Move` all along. The name and the message were
+  corrected in 1.0.8, the behaviour was always a move.
+- **The collision suffix changed in 1.0.8.** Up to 1.0.7 an existing target file made the name be
+  rebuilt from `Path.GetFileName(file).Split('-')` as `fileParts[0] + " (2)-" + fileParts[1]`,
+  which threw on a name without `-`, dropped everything after a second `-` including the extension
+  and threw again once the `(2)` file existed. Now the counter goes in front of the extension:
+  `Song.mp3`, `Song (2).mp3`, `Song (3).mp3`. Files that an older version renamed are not touched
+  again, they keep their old name.
+- **`MoveFiles` does not throw.** Every error lands in a counter of the `MoveResult` and in the log
+  writer. One unreadable file only costs that file, one unreadable directory only costs that
+  directory and its subtree, the rest of the run continues. That is deliberate, callers judge a run
+  by the counters, not by an exception.
+- **Source and target are compared case insensitively.** `IsSameDirectory` uses
+  `StringComparison.OrdinalIgnoreCase`, which is right on Windows, the system this program is
+  written for. The walk skips the target directory, so a target below the source is not descended
+  into, and a run with source equal to target does nothing at all instead of renaming every file to
+  `(2)`.
+- **The target directory is created.** `MoveFiles` calls `Directory.CreateDirectory`, a missing
+  target folder is not an error.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no pipeline file here.
 - **`src/MoveFilesToTopFolder.sln.DotSettings`** is tracked and holds nothing but a ReSharper user

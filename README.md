@@ -13,6 +13,21 @@ MoveFilesToTopFolder is an example project to move all mp3 files from a director
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://patreon.com/SeppPennerOpenSourceDevelopment)
 [![PayPal](https://img.shields.io/badge/PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/th070795)
 
+Usage
+--------------
+
+```
+MoveFilesToTopFolder.exe [sourceDirectory] [targetDirectory] [searchPattern]
+```
+
+The arguments are positional, an argument that is missing or empty falls back to its default:
+`E:\Others` as source directory, `E:\Musik` as target directory and `*.mp3` as search pattern.
+
+All matching files below the source directory are **moved**, not copied, into the target directory,
+the folder structure below the source directory is not kept. If the target directory already holds a
+file of that name, a counter is appended in front of the extension, so `Song.mp3` becomes
+`Song (2).mp3`.
+
 Change history
 --------------
 
