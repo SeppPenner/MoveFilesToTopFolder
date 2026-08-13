@@ -32,7 +32,7 @@ sibling repositories use `Readme.md`), `Changelog.md`, `License.txt` (MIT), `.gi
 dotnet build src/MoveFilesToTopFolder.sln
 ```
 
-- Single target framework `net9.0`, no multi-targeting, no `RuntimeIdentifiers`. The application
+- Single target framework `net10.0`, no multi-targeting, no `RuntimeIdentifiers`. The application
   itself uses nothing Windows specific, but the hard coded paths (`E:\Others`, `E:\Musik`) are
   Windows paths.
 - All build properties live directly in `MoveFilesToTopFolder.csproj`. There is **no**
@@ -44,8 +44,11 @@ dotnet build src/MoveFilesToTopFolder.sln
   vulnerable transitive package fails the build too.
 - Versions come from GitVersion.MsBuild out of the git tags, for example `1.0.8-1` for the first
   commit after tag `1.0.7`. Never edit a version property or an assembly version by hand.
-- Restore needs nuget.org. If a private feed is configured globally on the machine and answers 404
-  for public packages, restore fails with `NU1301`. Then build with an explicit source:
+- Restore needs nuget.org. Private feeds configured globally on the machine break the restore in
+  two ways: a feed that answers 404 for public packages fails with `NU1301`, and a feed that is not
+  reachable at all fails the audit with `NU1900` ("Fehler beim Abrufen von
+  Paketsicherheitsrisikodaten"), which `TreatWarningsAsErrors` turns into an error. In both cases
+  build with an explicit source:
   `dotnet build src/MoveFilesToTopFolder.sln --source https://api.nuget.org/v3/index.json`.
 - There is no test project. A behaviour change is verified by running the executable against a
   throwaway directory tree, for example below `Path.GetTempPath()`, and by looking at where the
