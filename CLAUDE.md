@@ -7,10 +7,12 @@ MoveFilesToTopFolder is a small console application that walks a directory tree 
 a NuGet package and it has no installer: no `GeneratePackageOnBuild`, no push script, no setup
 project and no `.github` folder.
 
-One solution `src/MoveFilesToTopFolder.sln` with exactly one project:
+One solution `src/MoveFilesToTopFolder.sln` with exactly two projects:
 
 - `src/MoveFilesToTopFolder/MoveFilesToTopFolder.csproj`, `OutputType` `Exe`, the whole
   application.
+- `src/MoveFilesToTopFolder.Tests/MoveFilesToTopFolder.Tests.csproj`, MSTest, added in version
+  1.0.8.0.
 
 Layout inside `src/MoveFilesToTopFolder`:
 
@@ -26,6 +28,17 @@ Layout inside `src/MoveFilesToTopFolder`:
 - `GlobalUsings.cs`: all usings of the project, inside the `#pragma warning disable IDE0065` block.
   Everything else comes from `ImplicitUsings`.
 
+Layout inside `src/MoveFilesToTopFolder.Tests`:
+
+- `FileMoverTests.cs`: the flat move out of the subdirectories, the created target directory, the
+  two file names that made version 1.0.7 throw or lose a name part, the counter suffix, the files
+  that do not match the pattern, source equal to target, a target below the source, a missing
+  source directory and the log output.
+- `MoveArgumentsTests.cs`: the defaults, the given arguments, the arguments that were left out and
+  the fallback for an empty argument. The defaults are compared against the literal values on
+  purpose, so that a change to the constants shows up as a failing test.
+- `GlobalUsings.cs`: all usings of the test project.
+
 Repository root: `README.md` (the only user documentation, note the upper case spelling, the
 sibling repositories use `Readme.md`), `Changelog.md`, `License.txt` (MIT), `.gitattributes`,
 `.gitignore`, plus `src/.editorconfig` and `src/MoveFilesToTopFolder.sln.DotSettings`. There is no
@@ -37,11 +50,15 @@ sibling repositories use `Readme.md`), `Changelog.md`, `License.txt` (MIT), `.gi
 dotnet build src/MoveFilesToTopFolder.sln
 ```
 
-- Single target framework `net10.0`, no multi-targeting, no `RuntimeIdentifiers`. The application
-  itself uses nothing Windows specific, but the hard coded paths (`E:\Others`, `E:\Musik`) are
-  Windows paths.
-- All build properties live directly in `MoveFilesToTopFolder.csproj`. There is **no**
-  `Directory.Build.props` in this repository.
+```powershell
+dotnet test src/MoveFilesToTopFolder.sln
+```
+
+- Single target framework `net10.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
+  The code itself uses nothing Windows specific, but the default paths (`E:\Others`, `E:\Musik`)
+  are Windows paths and `FileMover` compares directories case insensitively.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
   from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
@@ -55,11 +72,19 @@ dotnet build src/MoveFilesToTopFolder.sln
   Paketsicherheitsrisikodaten"), which `TreatWarningsAsErrors` turns into an error. In both cases
   build with an explicit source:
   `dotnet build src/MoveFilesToTopFolder.sln --source https://api.nuget.org/v3/index.json`.
-- There is no test project. A behaviour change is verified by running the executable against a
-  throwaway directory tree, for example below `Path.GetTempPath()`, and by looking at where the
-  files ended up. Never claim a run happened without running it.
-- The program ends with `Console.Read()`, so an unattended run blocks until it gets input. Redirect
-  stdin when starting it from a script.
+- Tests are MSTest, in the single test project `src/MoveFilesToTopFolder.Tests`, which follows the
+  same package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 15
+  tests, they need no network and no fixture outside the repository. Each test creates its own
+  directory below `Path.GetTempPath()` and deletes it afterwards, so a test run leaves the working
+  tree untouched. Never claim a test run happened without running it.
+- `dotnet test` does not accept `--source`, it hands the switch to MSBuild, which stops with
+  `MSB1001: Unbekannter Schalter`. When the source has to be given, build first and then run
+  `dotnet test src/MoveFilesToTopFolder.sln -c Release --no-build`.
+- Beyond the tests, a behaviour change is verified by running the executable against a throwaway
+  directory tree, for example below `Path.GetTempPath()`, and by looking at where the files ended
+  up. The program ends with `Console.Read()`, so an unattended run blocks until it gets input,
+  redirect stdin when starting it from a script.
 
 ## Code conventions
 
