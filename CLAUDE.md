@@ -54,7 +54,7 @@ dotnet build src/MoveFilesToTopFolder.sln
 dotnet test src/MoveFilesToTopFolder.sln
 ```
 
-- Single target framework `net10.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
+- Single target framework `net11.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
   The code itself uses nothing Windows specific, but the default paths (`E:\Others`, `E:\Musik`)
   are Windows paths and `FileMover` compares directories case insensitively.
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
